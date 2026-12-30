@@ -1,0 +1,18 @@
+# Operating system & editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Local / temporary outputs
+*.tmp
+*.log
+.env
+.env.*

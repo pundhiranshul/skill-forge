@@ -1,0 +1,13 @@
+{
+  "name": "skill-forge",
+  "version": "1.4.0",
+  "description": "Autonomous meta-skill that enables AI agents and agentic IDEs to research, design, scaffold, author, validate, and evolve robust Agent Skills without requiring humans to build them from scratch.",
+  "license": "MIT",
+  "author": {
+    "name": "Anshul Pundhir"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pundhiranshul/skill-forge"
+  }
+}

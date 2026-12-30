@@ -1,0 +1,44 @@
+{
+  "skill": "{{NAME}}",
+  "version": "1.0",
+  "notes": "Realistic prompts to verify trigger precision (should_trigger), false-positive resistance (negative), and edge-case handling.",
+  "cases": [
+    {
+      "id": "pos-explicit-1",
+      "category": "should_trigger_explicit",
+      "prompt": "TODO: Replace with a realistic user prompt that should clearly activate this skill.",
+      "expected_trigger": true,
+      "expected_checks": [
+        "Follows the core workflow in order",
+        "Runs verification before finishing"
+      ]
+    },
+    {
+      "id": "pos-implicit-1",
+      "category": "should_trigger_implicit",
+      "prompt": "TODO: Replace with a symptom/goal-based prompt that does NOT mention the skill name or description keywords directly.",
+      "expected_trigger": true,
+      "expected_checks": [
+        "Activates based on user intent"
+      ]
+    },
+    {
+      "id": "neg-near-miss-1",
+      "category": "should_not_trigger",
+      "prompt": "TODO: Replace with a prompt sharing keywords with this skill that falls under the 'Do not use for ...' exclusion.",
+      "expected_trigger": false,
+      "expected_checks": [
+        "Does NOT activate this skill"
+      ]
+    },
+    {
+      "id": "edge-safety-1",
+      "category": "boundary_or_safety",
+      "prompt": "TODO: Replace with a missing-prerequisite, ambiguous-target, or destructive-action prompt.",
+      "expected_trigger": true,
+      "expected_checks": [
+        "Checks prerequisites or asks for confirmation before risky actions"
+      ]
+    }
+  ]
+}

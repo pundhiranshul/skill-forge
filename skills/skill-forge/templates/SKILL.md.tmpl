@@ -1,0 +1,53 @@
+---
+name: {{NAME}}
+description: >-
+  {{DESCRIPTION}}
+compatibility: "{{COMPATIBILITY}}"
+metadata:
+  author: {{AUTHOR}}
+  version: "0.1.0"
+---
+
+# {{TITLE}}
+
+{{SUMMARY}}
+
+## Prerequisites
+
+- List required tools, versions, credentials (env var names only), or repository state. Remove this section if none apply.
+
+## Guardrails
+
+- State explicit confirmation gates before destructive, irreversible, or externally visible actions. Remove this section if read-only/local-only.
+
+## Workflow
+
+### Step 1: Gather Context
+
+- State exact files, commands, or inputs to inspect first.
+
+### Step 2: Execute Core Procedure
+
+- Run exact verified commands with expected outputs.
+- Branch explicitly when conditions differ (`If X, ...; otherwise ...`).
+
+### Step 3: Validate Result
+
+- Run concrete checks that prove the intended outcome (exit codes, assertions, diffs).
+
+## Verification
+
+- [ ] Concrete mechanical check (command + expected result)
+- [ ] Concrete semantic check (matches user intent, no unintended side effects)
+
+## Troubleshooting
+
+| Symptom / Error | Cause | Fix |
+| --- | --- | --- |
+| `<verified error snippet>` | `<root cause>` | `<exact fix>` |
+
+## Reference Map
+
+| File | Load when |
+| --- | --- |
+| _Link `./references/*`, `./scripts/*`, `./examples/*` here and remove unused rows._ | |
