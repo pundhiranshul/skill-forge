@@ -1,0 +1,56 @@
+---
+name: {{NAME}}
+description: >-
+  {{DESCRIPTION}}
+compatibility: "{{COMPATIBILITY}}"
+metadata:
+  author: {{AUTHOR}}
+  version: "0.1.0"
+---
+
+# {{TITLE}}
+
+{{SUMMARY}}
+
+## Brief & Context
+
+- Read any existing project design/style specs (e.g., `DESIGN.md`, `PRODUCT.md`, brand guidelines) before proposing changes.
+- **Brief-wins hierarchy:** All taste and anti-slop defaults below yield whenever the user's explicit brief asks for something specific.
+
+## Taste & Anti-Slop Guardrails
+
+- **Banned default tells (avoid unless brief requests them):**
+  - Replace with 3–5 concrete model-default tells specific to this domain (not vague adjectives).
+- **Numeric dials & ceilings:**
+  - Replace with concrete numeric bounds (e.g., density/variance 1–10, motion `< 300ms`, line length `< 80` chars, max item caps).
+
+## Two-Pass Workflow
+
+### Step 1: Plan & Spec (Before Building)
+
+- Draft a compact pre-build spec translating adjectives into concrete tokens, structure, or parameters.
+
+### Step 2: Self-Critique
+
+- Check the plan against the anti-slop list and brief. Ask: *"Does this look/read like a generic default template?"* Revise once before building.
+
+### Step 3: Build & Polish
+
+- Execute the revised spec cleanly without adding decorative clutter.
+
+## Visual & Quality Rubric
+
+- [ ] Mechanical check (renders cleanly, zero syntax/layout/contrast errors, zero placeholder text)
+- [ ] Semantic & craft check (visually or structurally inspected; honors the brief and numeric ceilings)
+
+## Anti-Patterns & Failure Modes
+
+| Anti-Pattern / Tell | Why It Fails | Concrete Fix |
+| --- | --- | --- |
+| `<verified generic tell>` | `<root cause>` | `<exact replacement>` |
+
+## Reference Map
+
+| File | Load when |
+| --- | --- |
+| _Link `./references/*`, `./scripts/*`, `./examples/*` here and remove unused rows._ | |

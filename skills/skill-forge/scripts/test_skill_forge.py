@@ -590,5 +590,105 @@ class SkillForgeTests(unittest.TestCase):
             self.assertEqual(r6.returncode, 0)
             self.assertEqual(json.loads(r6.stdout)["count"], 0)
 
+    def test_v15_archetype_scaffolding_creative_framework_overlay(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for arch, expected_heading in (
+                ("creative", "## Taste & Anti-Slop Guardrails"),
+                ("framework", "## Shared Context & Intake"),
+                ("overlay", "## When to Break the Rules"),
+            ):
+                name = f"sample-{arch}"
+                res = run_script(
+                    SCAFFOLD, name,
+                    "--target", tmp,
+                    "--archetype", arch,
+                    "--description", f"Handles {arch} tasks. Use when running {arch} workflows. Do not use for unrelated jobs.",
+                    "--summary", f"Concrete {arch} skill.",
+                )
+                self.assertEqual(res.returncode, 0, msg=res.stderr)
+                content = (Path(tmp) / name / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn(expected_heading, content)
+
+    def test_v15_creative_and_overlay_headings_pass_strict(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            skill_dir = Path(tmp) / "concise-overlay"
+            skill_dir.mkdir()
+            rules = "\n".join(f"- Rule {i}: Lead with the direct action and cut preamble." for i in range(1, 16))
+            (skill_dir / "SKILL.md").write_text(
+                "---\n"
+                "name: concise-overlay\n"
+                "description: Enforces concise action-first answers. Use when the user wants zero preamble. Do not use for long essays.\n"
+                "---\n\n"
+                "# Concise Overlay\n\n"
+                f"{rules}\n\n"
+                "## When to Break the Rules\n- Provide full detail when debugging or flagging safety risks.\n\n"
+                "## Pre-Send Check\n- [ ] Answer leads with the action.\n",
+                encoding="utf-8",
+            )
+            res = run_script(VALIDATE, str(skill_dir), "--strict", "--json")
+            self.assertEqual(res.returncode, 0, msg=res.stdout)
+            report = json.loads(res.stdout)
+            self.assertGreater(report["estimated_tokens"], 0)
+
+    def test_v15_portability_and_syntax_checks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            skill_dir = Path(tmp) / "portable-check"
+            (skill_dir / "references" / "nested").mkdir(parents=True)
+            (skill_dir / "references" / "nested" / "deep.md").write_text(
+                "# Deep\n" + "\n".join(f"- Detail line {i}" for i in range(16)) + "\n",
+                encoding="utf-8",
+            )
+            (skill_dir / "hooks.json").write_text(
+                json.dumps({"hooks": {"Stop": [{"matcher": "*", "command": "echo hi"}]}}),
+                encoding="utf-8",
+            )
+            steps = "\n".join(f"{i}. Step {i} concrete action." for i in range(1, 16))
+            (skill_dir / "SKILL.md").write_text(
+                "---\n"
+                "name: portable-check\n"
+                "description: Tests portability checks. Use when linting skills. Do not use for runtime execution.\n"
+                'metadata: {author: "team"}\n'
+                "---\n\n"
+                "# Portable Check\n\n"
+                "Check status with !`git status --short` directly.\n\n"
+                "See [deep](./references/nested/deep.md).\n\n"
+                "```bash\n"
+                "./scripts/run.sh --check\n"
+                "```\n\n"
+                f"{steps}\n\n"
+                "## Verification\n- [ ] Verified.\n\n## Troubleshooting\n- Fix issues.\n",
+                encoding="utf-8",
+            )
+            res = run_script(VALIDATE, str(skill_dir), "--strict", "--json")
+            self.assertEqual(res.returncode, 1)
+            codes = {f["code"] for f in json.loads(res.stdout)["findings"]}
+            self.assertIn("yaml-flow-mapping", codes)
+            self.assertIn("host-specific-syntax", codes)
+            self.assertIn("bare-script-invocation", codes)
+            self.assertIn("deep-reference-path", codes)
+            self.assertIn("wildcard-stop-hook", codes)
+
+    def test_v15_pack_description_budget_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            steps = "\n".join(f"{i}. Step {i} concrete action." for i in range(1, 16))
+            # Create 26 skills with ~980-char descriptions (~25,480 chars > 24,000 budget)
+            for idx in range(27):
+                sdir = root / f"pack-skill-{idx:02d}"
+                sdir.mkdir()
+                filler = f"domain{idx} " * 100
+                desc = f"Handles unique task {idx} for {filler[:860]}. Use when running job {idx}. Do not use for other jobs."
+                (sdir / "SKILL.md").write_text(
+                    f"---\nname: pack-skill-{idx:02d}\ndescription: >-\n  {desc}\n---\n\n"
+                    f"# Pack Skill {idx}\n\n{steps}\n\n## Verification\n- [ ] Done.\n\n## Troubleshooting\n- Retry.\n",
+                    encoding="utf-8",
+                )
+            res = run_script(VALIDATE, str(root), "--all", "--strict", "--json")
+            self.assertEqual(res.returncode, 1)
+            report = json.loads(res.stdout)
+            self.assertGreater(report["total_description_chars"], 24000)
+            ws_codes = {f["code"] for f in report["workspace_findings"]}
+            self.assertIn("pack-description-budget", ws_codes)
+
 if __name__ == "__main__":
     unittest.main()

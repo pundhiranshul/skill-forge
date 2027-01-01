@@ -22,6 +22,13 @@ HOST_DEFAULT_TARGETS = {
     "copilot": ".github/skills",
 }
 
+ARCHETYPE_TEMPLATES = {
+    "workflow": "SKILL.md.tmpl",
+    "creative": "SKILL.creative.md.tmpl",
+    "framework": "SKILL.framework.md.tmpl",
+    "overlay": "SKILL.overlay.md.tmpl",
+}
+
 
 def validate_name(name: str) -> str | None:
     if not name:
@@ -75,8 +82,12 @@ def render_skill_md(
     summary: str,
     license_id: str = "",
     category: str = "",
+    archetype: str = "workflow",
 ) -> str:
-    template_path = TEMPLATES_DIR / "SKILL.md.tmpl"
+    tmpl_name = ARCHETYPE_TEMPLATES.get(archetype)
+    if not tmpl_name:
+        raise ValueError(f"Unknown archetype '{archetype}'. Expected one of: {', '.join(ARCHETYPE_TEMPLATES)}")
+    template_path = TEMPLATES_DIR / tmpl_name
     if not template_path.exists():
         raise FileNotFoundError(f"Missing template: {template_path}")
 
@@ -130,9 +141,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Target host preset for default workspace skills directory (ignored if --target is explicitly set).",
     )
     parser.add_argument(
+        "--archetype",
+        choices=sorted(ARCHETYPE_TEMPLATES.keys()),
+        default="workflow",
+        help="Template archetype: workflow (code/ops/data/audit), creative (design/media), framework (PM/marketing/research), or overlay (behavioral/style).",
+    )
+    parser.add_argument(
         "--description",
         default="TODO: Describe what this skill does, when to use it, and what NOT to use it for.",
-        help="Trigger description for YAML frontmatter (<= 1024 chars).",
+        help="Trigger description for YAML frontmatter (<= 1024 chars; ideal <= 500 chars).",
     )
     parser.add_argument(
         "--summary",
@@ -157,7 +174,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--category",
         default="",
-        help="Optional metadata category value (e.g., testing, release, ops).",
+        help="Optional metadata category value (e.g., testing, design, marketing, ops).",
     )
     parser.add_argument("--with-references", action="store_true", help="Create references/ directory.")
     parser.add_argument("--with-scripts", action="store_true", help="Create scripts/ directory.")
@@ -224,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         plan = {
             "skill_dir": str(skill_dir),
+            "archetype": args.archetype,
             "directories": [str(skill_dir)] + [str(d) for d in subdirs],
             "files": [str(p) for p in planned_files],
         }
@@ -239,9 +257,10 @@ def main(argv: list[str] | None = None) -> int:
             summary=args.summary.strip(),
             license_id=args.license.strip(),
             category=args.category.strip(),
+            archetype=args.archetype,
         )
         evals_content = render_evals(args.name) if args.with_evals else None
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
@@ -255,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
             evals_content, encoding="utf-8", newline="\n"
         )
 
-    print(f"Scaffolded skill '{args.name}' at {skill_dir}")
+    print(f"Scaffolded '{args.archetype}' skill '{args.name}' at {skill_dir}")
     for path in planned_files:
         print(f"  created: {path}")
     for subdir in subdirs:

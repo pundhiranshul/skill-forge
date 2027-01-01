@@ -29,6 +29,13 @@ KNOWN_FRONTMATTER_KEYS = {
     "metadata",
     "allowed-tools",
 }
+HOST_EXTENSION_FRONTMATTER_KEYS = {
+    "argument-hint",
+    "user-invocable",
+    "disable-model-invocation",
+    "hooks",
+    "version",
+}
 NEGATIVE_TRIGGER_RE = re.compile(
     r"\b(do not use|don't use|not for|never use|avoid using|skip when|excludes?)\b",
     re.IGNORECASE,
@@ -41,6 +48,10 @@ MARKDOWN_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 PLACEHOLDER_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}|\b(TODO|TBD|FIXME|REPLACE_ME)\b")
 TEMPLATE_BOILERPLATE_RE = re.compile(
     r"(?:<verified error snippet>|<root cause>|<exact fix>|"
+    r"<verified generic tell>|<verified analytical pitfall>|"
+    r"<generic or bloated output>|<crisp target output>|"
+    r"Replace with 3–5 concrete model-default tells|"
+    r"Replace with 3–6 concrete behavioral rules|"
     r"Remove this section if none apply\.|"
     r"Remove this section if read-only/local-only\.|"
     r"_Link `\./references/\*`, `\./scripts/\*`, `\./examples/\*` here|"
@@ -78,16 +89,27 @@ MAX_SKILL_MD_CHARS_ERROR = 32_000
 MIN_SKILL_BODY_LINES = 15
 
 VERIFICATION_HEADING_RE = re.compile(
-    r"^#{2,3}\s+(?:\d+(?:\.\d+)?\.?\s+)?(?:verification|verify|self-check|success criteria|validation)\b",
+    r"^#{2,3}\s+(?:\d+(?:\.\d+)?\.?\s+)?(?:verification|verify|self-check|self-audit|"
+    r"success criteria|validation|visual(?:\s*(?:&|and)\s*quality)?\s*(?:rubric|qa)|"
+    r"quality\s+rubric|pre-send\s+check|output\s+contract|review\s+checklist)\b",
     re.IGNORECASE | re.MULTILINE,
 )
 TROUBLESHOOTING_HEADING_RE = re.compile(
-    r"^#{2,3}\s+(?:\d+(?:\.\d+)?\.?\s+)?(?:troubleshooting|gotchas|common (?:errors|issues|pitfalls)|error recovery|known issues)\b",
+    r"^#{2,3}\s+(?:\d+(?:\.\d+)?\.?\s+)?(?:troubleshooting|gotchas|"
+    r"common\s+(?:errors|issues|pitfalls|rationalizations)|error\s+recovery|known\s+issues|"
+    r"anti-patterns|red\s+flags|failure\s+modes|when\s+to\s+break\s+the\s+rules|escape\s+hatch)\b",
     re.IGNORECASE | re.MULTILINE,
 )
 
 MIN_REFERENCE_LINES = 15
 LESSON_BACKLOG_WARN_THRESHOLD = 3
+PACK_DESCRIPTION_BUDGET_WARN = 24_000
+
+HOST_INLINE_MACRO_RE = re.compile(r"!`[^`\n]+`")
+BARE_SCRIPT_INVOCATION_RE = re.compile(
+    r"^(?:\s*(?:\$\s+)?|(?:.*?(?:&&|\|\||;)\s*))(\./scripts/[a-zA-Z0-9._-]+\.(?:py|sh|bash|mjs|js))(?=\s|$)",
+)
+YAML_FLOW_MAP_RE = re.compile(r"^\{.*\}$")
 
 MUTATING_CMD_RE = re.compile(
     r"(?:\bgh\s+(?:pr|issue)\s+create\b|\bgit\s+push\b|--force(?:-with-lease)?\b|"
@@ -331,7 +353,17 @@ def parse_frontmatter(
             data[key] = nested_list if mode == "list" else nested_map
             continue
 
-        if not is_quoted(rest) and ": " in rest:
+        if not is_quoted(rest) and YAML_FLOW_MAP_RE.match(rest):
+            extra.append(
+                Finding(
+                    "ERROR",
+                    "yaml-flow-mapping",
+                    f"Inline YAML flow mapping in '{key}' fails strict agentskills.io parsers; use block-style YAML instead.",
+                    "SKILL.md",
+                    line_no,
+                )
+            )
+        elif not is_quoted(rest) and ": " in rest:
             extra.append(
                 Finding(
                     "ERROR",
@@ -730,12 +762,22 @@ def validate_skill(skill_dir: Path) -> dict[str, Any]:
         findings.append(Finding("ERROR", "invalid-frontmatter", fm_err or "Invalid frontmatter.", "SKILL.md", 1))
         return _summarize(skill_dir, findings)
 
-    # Check unknown frontmatter keys
+    # Check unknown frontmatter keys (distinguishing known host extensions from typos)
     for key in fm:
         if key not in KNOWN_FRONTMATTER_KEYS:
-            findings.append(
-                Finding("WARN", "unknown-frontmatter-key", f"Non-standard frontmatter key '{key}'.", "SKILL.md")
-            )
+            if key in HOST_EXTENSION_FRONTMATTER_KEYS:
+                findings.append(
+                    Finding(
+                        "WARN",
+                        "unknown-frontmatter-key",
+                        f"Host-specific frontmatter extension '{key}' is outside the core agentskills.io spec and may reduce cross-host portability.",
+                        "SKILL.md",
+                    )
+                )
+            else:
+                findings.append(
+                    Finding("WARN", "unknown-frontmatter-key", f"Non-standard frontmatter key '{key}'.", "SKILL.md")
+                )
 
     # Validate name
     name = fm.get("name")
@@ -968,6 +1010,56 @@ def validate_skill(skill_dir: Path) -> dict[str, Any]:
                 )
             )
 
+        # Check Claude-only inline shell macros (!`command`) outside fenced code blocks and Guardrails/Troubleshooting
+        in_fence = False
+        fence_marker = ""
+        for bln in exec_lines:
+            lstripped = bln.lstrip()
+            if lstripped.startswith("```") or lstripped.startswith("~~~"):
+                marker = lstripped[:3]
+                if not in_fence:
+                    in_fence = True
+                    fence_marker = marker
+                elif marker == fence_marker:
+                    in_fence = False
+                    fence_marker = ""
+                continue
+            if in_fence:
+                bm = BARE_SCRIPT_INVOCATION_RE.match(bln)
+                if bm:
+                    findings.append(
+                        Finding(
+                            "WARN",
+                            "bare-script-invocation",
+                            f"Bare script invocation '{bm.group(1)}' breaks when plugin packagers strip +x bits; prefix with an explicit interpreter (e.g., python3/bash/node).",
+                            "SKILL.md",
+                        )
+                    )
+                continue
+            hm_macro = HOST_INLINE_MACRO_RE.search(bln)
+            if hm_macro:
+                findings.append(
+                    Finding(
+                        "WARN",
+                        "host-specific-syntax",
+                        f"Host-specific inline shell macro '{hm_macro.group(0)}' leaks raw syntax in non-Claude agents; replace with standard instructions or a bundled script.",
+                        "SKILL.md",
+                    )
+                )
+
+        # Check for wildcard Stop hook in SKILL.md frontmatter or sibling hooks.json
+        fm_raw_end = raw_text.find("\n---", 3)
+        fm_raw = raw_text[:fm_raw_end] if fm_raw_end != -1 else ""
+        if re.search(r"\bStop\b", fm_raw) and re.search(r"""matcher\s*:\s*["']?\*["']?""", fm_raw):
+            findings.append(
+                Finding(
+                    "WARN",
+                    "wildcard-stop-hook",
+                    "Frontmatter Stop hook uses wildcard matcher '*' which fires on unrelated sessions; scope it to a session marker or move checks into SKILL.md.",
+                    "SKILL.md",
+                )
+            )
+
     # Inspect SKILL.md and markdown files under references/, examples/
     md_files: list[Path] = [skill_md]
     for sub in ("references", "examples"):
@@ -1049,7 +1141,17 @@ def validate_skill(skill_dir: Path) -> dict[str, Any]:
                     )
                 else:
                     try:
-                        resolved.relative_to(skill_dir)
+                        rel_target = resolved.relative_to(skill_dir)
+                        if md_path == skill_md and len(rel_target.parts) > 2:
+                            findings.append(
+                                Finding(
+                                    "WARN",
+                                    "deep-reference-path",
+                                    f"Relative link '{target}' is nested > 1 level deep ({len(rel_target.parts) - 1} dirs); keep skill links shallow per agentskills.io.",
+                                    rel,
+                                    idx,
+                                )
+                            )
                     except ValueError:
                         findings.append(
                             Finding(
@@ -1158,6 +1260,30 @@ def validate_skill(skill_dir: Path) -> dict[str, Any]:
     if lessons_file.is_file():
         _validate_lessons_file(lessons_file, findings)
 
+    # Check hooks.json if present for wildcard Stop hook matchers
+    hooks_file = skill_dir / "hooks.json"
+    if hooks_file.is_file():
+        try:
+            hooks_data = json.loads(hooks_file.read_text(encoding="utf-8"))
+            stop_entries = (
+                hooks_data.get("hooks", {}).get("Stop", [])
+                if isinstance(hooks_data, dict) and isinstance(hooks_data.get("hooks"), dict)
+                else hooks_data.get("Stop", []) if isinstance(hooks_data, dict) else []
+            )
+            if isinstance(stop_entries, list):
+                for entry in stop_entries:
+                    if isinstance(entry, dict) and str(entry.get("matcher", "")).strip() == "*":
+                        findings.append(
+                            Finding(
+                                "WARN",
+                                "wildcard-stop-hook",
+                                "hooks.json Stop hook uses wildcard matcher '*' which fires on unrelated sessions; scope it or enforce in SKILL.md.",
+                                "hooks.json",
+                            )
+                        )
+        except (OSError, json.JSONDecodeError):
+            pass
+
     # Check for unreferenced files in references/, examples/, resources/, scripts/
     combined_md = "\n".join(all_md_text_by_rel.values())
     for sub in ("references", "examples", "resources", "scripts"):
@@ -1183,6 +1309,10 @@ def validate_skill(skill_dir: Path) -> dict[str, Any]:
     report = _summarize(skill_dir, findings)
     report["name"] = valid_name or skill_dir.name
     report["description"] = desc_clean
+    report["description_chars"] = len(desc_clean)
+    report["skill_md_lines"] = total_lines
+    report["skill_md_chars"] = total_chars
+    report["estimated_tokens"] = round(total_chars / 4)
     return report
 
 
@@ -1266,6 +1396,18 @@ def validate_workspace(skills_root: Path) -> dict[str, Any]:
                     )
                 )
 
+    # Check pack-level cumulative description budget (avoids ~30k host listing truncation)
+    total_desc_chars = sum(len(rep.get("description", "")) for rep in skill_reports)
+    if total_desc_chars > PACK_DESCRIPTION_BUDGET_WARN:
+        workspace_findings.append(
+            Finding(
+                "WARN",
+                "pack-description-budget",
+                f"Cumulative description size across {len(skill_reports)} skill(s) is {total_desc_chars} chars "
+                f"(recommended pack budget: <= {PACK_DESCRIPTION_BUDGET_WARN} chars to avoid host listing truncation).",
+            )
+        )
+
     total_errors = sum(r["errors"] for r in skill_reports) + sum(
         1 for f in workspace_findings if f.level == "ERROR"
     )
@@ -1277,6 +1419,7 @@ def validate_workspace(skills_root: Path) -> dict[str, Any]:
         "valid": total_errors == 0,
         "errors": total_errors,
         "warnings": total_warnings,
+        "total_description_chars": total_desc_chars,
         "skills": skill_reports,
         "workspace_findings": [asdict(f) for f in workspace_findings],
     }

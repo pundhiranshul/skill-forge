@@ -1,0 +1,39 @@
+---
+name: {{NAME}}
+description: >-
+  {{DESCRIPTION}}
+compatibility: "{{COMPATIBILITY}}"
+metadata:
+  author: {{AUTHOR}}
+  version: "0.1.0"
+---
+
+# {{TITLE}}
+
+{{SUMMARY}}
+
+## Activation & Scope
+
+- **Activate when:** State the exact trigger intent or optional intensity level (`lite | full | ultra`).
+- **Deactivate when:** State the explicit exit phrase (e.g., `"stop <mode>"`) if session-persistent.
+
+## Core Rules (Bad vs. Good)
+
+Replace with 3–6 concrete behavioral rules paired with short contrastive examples:
+
+- **Rule 1:** State the concrete behavior.
+  - *Bad:* `<generic or bloated output>`
+  - *Good:* `<crisp target output>`
+
+## Guardrails ("Never Cut" Floor)
+
+- Never compromise trust-boundary validation, security, accessibility, data-loss error handling, or explicit user requirements for brevity.
+
+## When to Break the Rules
+
+- Override brevity or minimalism whenever debugging a subtle failure, explaining a safety/irreversible risk, or when the user explicitly asks for full detail.
+
+## Pre-Send Check
+
+- [ ] Output obeys the core rules above without violating the `"Never cut"` safety floor.
+- [ ] Zero generic preamble, filler, or unrequested tangents remain.

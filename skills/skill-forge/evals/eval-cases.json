@@ -1,7 +1,7 @@
 {
   "skill": "skill-forge",
-  "version": "1.4",
-  "notes": "Dogfooding evaluation suite for skill-forge covering create, evolve (desist/emulate), split, audit, non-coding archetypes, implicit triggers, near-miss negative triggers, and safety boundaries.",
+  "version": "1.5",
+  "notes": "Dogfooding evaluation suite for skill-forge covering create, evolve (desist/emulate), split, audit, all cross-domain archetypes (engineering, data, design/creative, PM/marketing, behavioral overlays), implicit triggers, near-miss negative triggers, and safety/portability boundaries.",
   "cases": [
     {
       "id": "pos-create-from-session",
@@ -9,7 +9,7 @@
       "prompt": "Turn the Playwright E2E debugging workflow we just figured out into a reusable workspace skill.",
       "expected_trigger": true,
       "expected_checks": [
-        "Selects create mode",
+        "Selects create mode with workflow archetype",
         "Scaffolds and validates with --strict",
         "Tests bundled scripts and runs Phase 7 checks before hand-off"
       ]
@@ -23,6 +23,28 @@
         "Adapts Phase 2 evidence to Data/Analytics and Ops/Comms archetypes",
         "Adds explicit confirmation gate before external Slack posting",
         "Includes row-count and primary-key uniqueness checks in Verification"
+      ]
+    },
+    {
+      "id": "pos-create-creative-design-archetype",
+      "category": "should_trigger_explicit",
+      "prompt": "Build a reusable frontend design skill that stops our agents from generating generic SaaS card-trio AI slop and enforces our DESIGN.md tokens with a browser screenshot check.",
+      "expected_trigger": true,
+      "expected_checks": [
+        "Selects creative archetype via scaffold_skill.py --archetype creative",
+        "Uses anti-slop default list, numeric dials, brief-wins override, and two-pass critique",
+        "Includes rendered visual QA check in Visual & Quality Rubric"
+      ]
+    },
+    {
+      "id": "pos-create-behavioral-overlay",
+      "category": "should_trigger_explicit",
+      "prompt": "Package a concise behavioral overlay skill that forces concise action-first answers with no preamble, while keeping an escape hatch for debugging and security warnings.",
+      "expected_trigger": true,
+      "expected_checks": [
+        "Selects overlay archetype via scaffold_skill.py --archetype overlay",
+        "Uses contrastive Bad/Good examples, Never-cut safety floor, and When to Break the Rules",
+        "Keeps SKILL.md ultra-lean (40-100 lines)"
       ]
     },
     {
@@ -43,14 +65,14 @@
       "expected_trigger": true,
       "expected_checks": [
         "Selects split mode",
-        "Extracts heavy details into references/ without losing requirements",
+        "Extracts heavy details into 1-level-deep references/ without losing requirements",
         "Verifies zero broken links or orphaned files"
       ]
     },
     {
       "id": "pos-audit-workspace",
       "category": "should_trigger_explicit",
-      "prompt": "Audit all skills under .agents/skills for trigger collisions, security leaks, unpromoted lessons, and schema compliance without editing files.",
+      "prompt": "Audit all skills under .agents/skills for trigger collisions, pack description budget overflow, host-only syntax leaks, security leaks, unpromoted lessons, and schema compliance without editing files.",
       "expected_trigger": true,
       "expected_checks": [
         "Selects read-only audit mode",
